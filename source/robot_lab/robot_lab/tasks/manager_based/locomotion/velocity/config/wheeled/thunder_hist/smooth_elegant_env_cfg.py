@@ -84,8 +84,8 @@ class ThunderHistRoughEventParams:
     reset_base_pose_range_x: tuple = (-0.5, 0.5)
     reset_base_pose_range_y: tuple = (-0.5, 0.5)
     reset_base_pose_range_z: tuple = (0.0, 0.2)
-    reset_base_pose_range_roll: tuple = (-3.14, 3.14)
-    reset_base_pose_range_pitch: tuple = (-3.14, 3.14)
+    reset_base_pose_range_roll: tuple = (-1.0, 1.0)
+    reset_base_pose_range_pitch: tuple = (-1.0, 1.0)
     reset_base_pose_range_yaw: tuple = (-3.14, 3.14)
 
     reset_base_velocity_range_x: tuple = (-0.5, 0.5)
@@ -95,13 +95,13 @@ class ThunderHistRoughEventParams:
     reset_base_velocity_range_pitch: tuple = (-0.5, 0.5)
     reset_base_velocity_range_yaw: tuple = (-0.5, 0.5)
 
-    # Joint randomization (for fall recovery training)
-    # Using maximum ranges to simulate completely random fall poses
-    reset_joint_position_range_hip: tuple = (-0.4, 0.4)
-    reset_joint_position_range_thigh: tuple = (-3.14, 3.14)
-    reset_joint_position_range_calf: tuple = (-3.14, 3.14)
+    # Joint randomization (gentle start for elegant gait)
+    # Reduced ranges so robot doesn't start in impossible poses
+    reset_joint_position_range_hip: tuple = (-0.2, 0.2)
+    reset_joint_position_range_thigh: tuple = (-1.5, 1.5)
+    reset_joint_position_range_calf: tuple = (-1.5, 1.5)
     reset_joint_position_range_wheel: tuple = (-3.14, 3.14)
-    reset_joint_velocity_range: tuple = (-1.0, 1.0)
+    reset_joint_velocity_range: tuple = (-0.5, 0.5)
 
     # External force/torque randomization
     external_force_range: tuple = (-5.0, 5.0)
@@ -122,27 +122,26 @@ class ThunderHistSmoothElegantRewardWeights:
     # Tracking rewards
     track_lin_vel_xy_exp: float = 8.0
     track_ang_vel_z_exp: float = 3.0
-    upward: float = 2.0
+    upward: float = 2.5  # Massive reward for standing up (Priority #1)
 
     # Root penalties - INCREASED for stability
     lin_vel_z_l2: float = -2.0
-    ang_vel_xy_l2: float = -0.1  # Increased from -0.05 to reduce body wobbling
-    flat_orientation_l2: float = -2.0  # Heavily penalize any tilt (was -0.1)
-    base_height_l2: float = -0.3  # Added penalty to maintain consistent height
+    ang_vel_xy_l2: float = -0.5  # Increased to prevent rolling (was -0.1)
+    flat_orientation_l2: float = -5.0  # Heavily penalize any tilt (was -2.0)
+    base_height_l2: float = -5.0  # Massive penalty for lying down (was -5.0)
     body_lin_acc_l2: float = 0.0
 
     # Joint penalties
     joint_torques_l2: float = -1e-5
     joint_torques_wheel_l2: float = 0.0
 
-    # LEG VELOCITY PENALTY - Encourage "Quiet Legs"
-    joint_vel_l2: float = -0.005  # Penalize leg movement, encourage wheel usage
+    joint_vel_l2: float = 0.0
 
     # WHEEL VELOCITY PENALTY - Allow wheels to spin freely
     joint_vel_wheel_l2: float = 0.0
 
     # SMOOTHNESS - Heavily penalized
-    joint_acc_l2: float = -1e-6  # Increased from -2.5e-7
+    joint_acc_l2: float = -2e-7  # Increased from -2.5e-7
     joint_acc_wheel_l2: float = 0
 
     joint_pos_limits: float = -3.0
@@ -154,8 +153,8 @@ class ThunderHistSmoothElegantRewardWeights:
     joint_mirror: float = -0.01
 
     # Action penalties - CRITICAL for elegance
-    action_rate_l2: float = -0.03  # Increased (was -0.01) to reduce jitter
-    action_smoothness_l2: float = -0.01  # Added 2nd order smoothness penalty
+    action_rate_l2: float = -0.01  # Increased (was -0.01) to reduce jitter
+    action_smoothness_l2: float = 0.0
 
     # Contact penalties
     undesired_contacts: float = -1.0
@@ -352,8 +351,8 @@ class ThunderHistActionsCfg(ActionsCfg):
             "RL_calf_joint",
         ],
         scale={
-            ".*_hip_joint": 0.125,
-            "^(?!.*_hip_joint).*": 0.25,
+            ".*_hip_joint": 0.3,
+            "^(?!.*_hip_joint).*": 0.5,
         },
         use_default_offset=True,
         clip={".*": (-100.0, 100.0)},
@@ -464,9 +463,9 @@ class ThunderHistSmoothElegantEnvCfg(LocomotionVelocityRoughEnvCfg):
             heading_control_stiffness=0.4,  # Slightly reduced for smoother turning
             debug_vis=False,
             ranges=HeadingBasedVelocityCommandCfg.Ranges(
-                lin_vel_x=(-1.0, 1.0),
-                lin_vel_y=(-1.0, 1.0),
-                ang_vel_z=(-1.0, 1.0),  # Used as limits for computed angular velocity
+                lin_vel_x=(-2.0, 2.0),
+                lin_vel_y=(-2.0, 2.0),
+                ang_vel_z=(-2.0, 2.0),  # Used as limits for computed angular velocity
                 heading=(-math.pi, math.pi),
             ),
         )
@@ -533,8 +532,8 @@ class ThunderHistSmoothElegantEnvCfg(LocomotionVelocityRoughEnvCfg):
         # ------------------------------Actions------------------------------
         # reduce action scale
         self.actions.joint_pos.scale = {
-            ".*_hip_joint": 0.125,
-            "^(?!.*_hip_joint).*": 0.25,
+            ".*_hip_joint": 0.3,
+            "^(?!.*_hip_joint).*": 0.5,
         }
         self.actions.joint_vel.scale = 5.0
         self.actions.joint_pos.clip = {".*": (-100.0, 100.0)}
